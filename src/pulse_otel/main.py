@@ -18,11 +18,11 @@ from opentelemetry.instrumentation.logging import LoggingInstrumentor
 from opentelemetry.instrumentation.requests import RequestsInstrumentor
 from opentelemetry.propagate import extract, set_global_textmap
 from opentelemetry.propagators.composite import CompositePropagator
-from opentelemetry.sdk._logs import LogData, LoggerProvider, LoggingHandler
+from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler, ReadableLogRecord
 from opentelemetry.sdk._logs.export import (
     BatchLogRecordProcessor,
-    LogExporter,
-    LogExportResult,
+    LogRecordExporter,
+    LogRecordExportResult,
     SimpleLogRecordProcessor,
 )
 from opentelemetry.sdk.resources import SERVICE_NAME, Resource
@@ -577,7 +577,7 @@ class CustomFileSpanExporter(SpanExporter):
         return SpanExportResult.SUCCESS
 
 
-class FileLogExporter(LogExporter):
+class FileLogExporter(LogRecordExporter):
     def __init__(self, file_name):
         self.file_name = file_name
 
@@ -593,7 +593,10 @@ class FileLogExporter(LogExporter):
                     f"Trace ID : {format(log_record.trace_id, '016x')}"
                 )
                 f.write(formatted_log + "\n")
-        return LogExportResult.SUCCESS
+        return LogRecordExportResult.SUCCESS
+
+    def force_flush(self, timeout_millis: int = 30000) -> bool:
+        return True
 
     def shutdown(self):
         # No specific shutdown logic needed for file-based exporting
@@ -637,7 +640,7 @@ def get_jsonl_file_exporter():
     return None
 
 
-class JSONLFileLogExporter(LogExporter):
+class JSONLFileLogExporter(LogRecordExporter):
     def __init__(self, file_path):
         self.file_path = file_path
         try:
@@ -647,17 +650,20 @@ class JSONLFileLogExporter(LogExporter):
             logger.error(f"Failed to open file {self.file_path}: {e}")
             self.f = None
 
-    def export(self, batch: typing.Sequence[LogData]) -> LogExportResult:
+    def export(self, batch: typing.Sequence[ReadableLogRecord]) -> LogRecordExportResult:
         if self.f is None:
-            return LogExportResult.FAILURE
+            return LogRecordExportResult.FAILURE
         try:
             for r in batch:
-                self.f.write(r.log_record.to_json(None) + "\n")
+                self.f.write(r.to_json(None) + "\n")
                 self.f.flush()
-            return LogExportResult.SUCCESS
+            return LogRecordExportResult.SUCCESS
         except Exception as e:
             logger.error(f"Failed to write to file {self.file_path}: {e}")
-            return LogExportResult.FAILURE
+            return LogRecordExportResult.FAILURE
+
+    def force_flush(self, timeout_millis: int = 30000) -> bool:
+        return True
 
     def shutdown(self):
         if self.f:
