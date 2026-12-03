@@ -20,6 +20,9 @@ dependencies = [
     "opentelemetry-instrumentation-anthropic==0.52.6",
     "opentelemetry-instrumentation-bedrock==0.52.6",
     "opentelemetry-instrumentation-ollama==0.52.6",
+    # The 0.52.6 LangChain instrumentor passes wrapt 1.x keywords that wrapt 2.x
+    # rejects; Traceloop only logs that error, so every LangChain span is lost.
+    "wrapt>=1.17,<2",
     # Versioned with the OTel SDK, not with the OpenLLMetry instrumentors above.
     "opentelemetry-instrumentation-dbapi==0.66b2",
     "fastapi==0.133.0",
@@ -45,7 +48,7 @@ pulse_otel = ["py.typed"]
 
 [dependency-groups]
 dev = ["ruff>=0.12.10"]
-test = ["pytest>=8.0.0", "pytest-mock>=3.0.0", "pytest-cov>=6.0.0"]
+test = ["pytest>=8.0.0", "pytest-mock>=3.0.0", "pytest-cov>=6.0.0", "langchain-core"]
 
 [tool.pytest.ini_options]
 minversion = "8.0"
